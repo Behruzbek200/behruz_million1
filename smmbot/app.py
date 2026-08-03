@@ -12,6 +12,10 @@ from handlers_admin import router as admin_router
 
 app = Flask(__name__)
 
+# ✅ Global event loop – Flask ishga tushganda bir marta yaratiladi
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
+
 bot = Bot(token=BOT_TOKEN)
 storage = MemoryStorage()
 dp = Dispatcher(storage=storage)
@@ -26,7 +30,9 @@ def webhook():
 
     try:
         update = types.Update(**update_data)
-        asyncio.run(dp.feed_update(bot, update))
+        # ✅ Global loopda ishni bajarish
+        future = asyncio.run_coroutine_threadsafe(dp.feed_update(bot, update), loop)
+        future.result(timeout=30)  # 30 soniya kuting
         logger.info(f"Update {update.update_id} processed successfully")
         return jsonify({"ok": True}), 200
     except Exception as e:
@@ -38,7 +44,8 @@ def set_webhook():
     base_url = os.getenv('RENDER_EXTERNAL_URL', 'https://your-bot.onrender.com')
     webhook_url = f"{base_url}/webhook"
     try:
-        asyncio.run(bot.set_webhook(webhook_url))
+        future = asyncio.run_coroutine_threadsafe(bot.set_webhook(webhook_url), loop)
+        future.result(timeout=10)
         logger.info(f"Webhook o'rnatildi: {webhook_url}")
         return jsonify({"ok": True, "webhook_url": webhook_url})
     except Exception as e:
