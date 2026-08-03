@@ -2,8 +2,7 @@ import os
 import asyncio
 import traceback
 from flask import Flask, request, jsonify
-from aiogram import Bot, Dispatcher
-from aiogram.types import Update
+from aiogram import Bot, Dispatcher, types
 from aiogram.fsm.storage.memory import MemoryStorage
 
 from config import BOT_TOKEN, logger
@@ -23,18 +22,11 @@ dp.include_router(admin_router)
 def webhook():
     update_data = request.get_json()
     if not update_data:
-        logger.warning("Empty update data")
         return jsonify({"ok": False}), 400
 
     try:
-        update = Update(**update_data)
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            # ✅ to'g'ri usul
-            loop.run_until_complete(dp.feed_update(bot, update))
-        finally:
-            loop.close()
+        update = types.Update(**update_data)
+        asyncio.run(dp.feed_update(bot, update))
         logger.info(f"Update {update.update_id} processed successfully")
         return jsonify({"ok": True}), 200
     except Exception as e:
@@ -46,12 +38,7 @@ def set_webhook():
     base_url = os.getenv('RENDER_EXTERNAL_URL', 'https://your-bot.onrender.com')
     webhook_url = f"{base_url}/webhook"
     try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            loop.run_until_complete(bot.set_webhook(webhook_url))
-        finally:
-            loop.close()
+        asyncio.run(bot.set_webhook(webhook_url))
         logger.info(f"Webhook o'rnatildi: {webhook_url}")
         return jsonify({"ok": True, "webhook_url": webhook_url})
     except Exception as e:
