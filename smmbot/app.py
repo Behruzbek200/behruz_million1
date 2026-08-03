@@ -1,7 +1,5 @@
 import os
-import asyncio
-import traceback
-from flask import Flask, request, jsonify
+from quart import Quart, request, jsonify
 from aiogram import Bot, Dispatcher, types
 from aiogram.fsm.storage.memory import MemoryStorage
 
@@ -10,11 +8,7 @@ from database import create_tables
 from handlers_user import router as user_router
 from handlers_admin import router as admin_router
 
-app = Flask(__name__)
-
-# ✅ Global event loop – Flask ishga tushganda bir marta yaratiladi
-loop = asyncio.new_event_loop()
-asyncio.set_event_loop(loop)
+app = Quart(__name__)
 
 bot = Bot(token=BOT_TOKEN)
 storage = MemoryStorage()
@@ -23,29 +17,24 @@ dp.include_router(user_router)
 dp.include_router(admin_router)
 
 @app.route('/webhook', methods=['POST'])
-def webhook():
-    update_data = request.get_json()
-    if not update_data:
+async def webhook():
+    data = await request.get_json()
+    if not data:
         return jsonify({"ok": False}), 400
-
     try:
-        update = types.Update(**update_data)
-        # ✅ Global loopda ishni bajarish
-        future = asyncio.run_coroutine_threadsafe(dp.feed_update(bot, update), loop)
-        future.result(timeout=30)  # 30 soniya kuting
-        logger.info(f"Update {update.update_id} processed successfully")
+        update = types.Update(**data)
+        await dp.feed_update(bot, update)
         return jsonify({"ok": True}), 200
     except Exception as e:
-        logger.error(f"Webhook xatosi: {e}\n{traceback.format_exc()}")
+        logger.error(f"Webhook xatosi: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500
 
 @app.route('/set_webhook', methods=['GET'])
-def set_webhook():
+async def set_webhook():
     base_url = os.getenv('RENDER_EXTERNAL_URL', 'https://your-bot.onrender.com')
     webhook_url = f"{base_url}/webhook"
     try:
-        future = asyncio.run_coroutine_threadsafe(bot.set_webhook(webhook_url), loop)
-        future.result(timeout=10)
+        await bot.set_webhook(webhook_url)
         logger.info(f"Webhook o'rnatildi: {webhook_url}")
         return jsonify({"ok": True, "webhook_url": webhook_url})
     except Exception as e:
@@ -53,11 +42,11 @@ def set_webhook():
         return jsonify({"ok": False, "error": str(e)}), 500
 
 @app.route('/')
-def index():
+async def index():
     return "SMM Bot ishlamoqda! Webhook manzili: /webhook"
 
 if __name__ == '__main__':
     create_tables()
-    logger.info("Flask ilovasi ishga tushdi!")
+    logger.info("Quart ilovasi ishga tushdi!")
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port)
