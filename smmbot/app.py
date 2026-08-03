@@ -28,11 +28,11 @@ def webhook():
 
     try:
         update = Update(**update_data)
-        # Async ishni sinxron bajarish
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         try:
-            loop.run_until_complete(dp.process_update(update))
+            # ✅ to'g'ri usul
+            loop.run_until_complete(dp.feed_update(bot, update))
         finally:
             loop.close()
         logger.info(f"Update {update.update_id} processed successfully")
